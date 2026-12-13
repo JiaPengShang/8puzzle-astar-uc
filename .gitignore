@@ -1,0 +1,5 @@
+*.o
+*.out
+*.exe
+*.bak
+.DS_Store

@@ -1,29 +1,42 @@
-# 8-Puzzle Solver (UC & A\*)
+# 8-Puzzle Solver (Uniform Cost & A\*)
 
-## Team
+C++ implementations of **Uniform Cost Search** and **A\*** (with **Manhattan distance** and **misplaced tiles** heuristics) for the 8-puzzle, with an optional SDL_bgi animation of the solution.
 
-* **Jiapeng Shang** — *ID:* 23010093
-* **Yuchen Dou** — *ID:* 23009960
+## Highlights
 
-## Overview
-
-C++ implementations of **Uniform Cost Search** and **A\*** (with **Manhattan** and **Misplaced Tiles** heuristics) for the 8-Puzzle.
-The solver uses:
-
-* **Strict Expanded List** (no re-expansions)
+* **Strict expanded list**: a state is never expanded twice
 * Fixed successor order **URDL** (Up, Right, Down, Left)
-* A\* tie-breaker: **if `f` ties, prefer larger `g`**
-* SDL2/SDL\_bgi animation for visualizing solutions
+* A\* tie-breaker: **if `f` ties, prefer the larger `g`**
+* Binary-heap frontier (`std::push_heap` / `pop_heap`) with a hash-set expanded list and an index of frontier states: a state that is already queued or expanded is never added again, so nothing is deleted from the middle of the heap
+* Per-run statistics: path length, states expanded, peak frontier size, running time, local loops avoided and attempted re-expansions
+
+## Results
+
+Batch run on five start states (goal `123456780`), from [`results_run.txt`](results_run.txt). All three searches return the same path length.
+
+| Start state | Path length | Expansions: UC | A\* misplaced tiles | A\* Manhattan |
+|---|---:|---:|---:|---:|
+| `120483765` | 6 | 53 | 7 | 6 |
+| `208135467` | 15 | 5,179 | 224 | 26 |
+| `704851632` | 19 | 32,181 | 1,076 | 19 |
+| `536407182` | 22 | 89,412 | 6,523 | 593 |
+| `638541720` | 28 | 178,416 | 52,135 | 3,366 |
+
+On the hardest case, A\* with Manhattan distance expands **53x fewer states than UC** and 15x fewer than A\* with misplaced tiles. The full table, including running times and paths, is also in [`results.xlsx`](results.xlsx).
 
 ## Requirements
 
-* C++14 compiler (e.g., **Apple clang ≥15** / **g++ ≥8.1**)
+* C++14 compiler (e.g. **Apple clang ≥ 15** / **g++ ≥ 8.1**)
 * **SDL2**
-* **SDL\_bgi** (built for your CPU architecture; on Apple Silicon: `arm64`)
+* **SDL_bgi** (built for your CPU architecture; on Apple Silicon: `arm64`)
 
 ## Build
 
-### macOS (Apple Silicon) — one-liner
+```bash
+make            # produces search.out on macOS/Linux, search.exe on Windows
+```
+
+Or build directly on macOS (Apple Silicon):
 
 ```bash
 clang++ -O2 -std=c++14 \
@@ -36,7 +49,7 @@ clang++ -O2 -std=c++14 \
   -o search.out
 ```
 
-> If you see “Library not loaded: libSDL\_bgi…”, run:
+> If you see “Library not loaded: libSDL_bgi…”, run:
 > `export DYLD_LIBRARY_PATH="/usr/local/lib:/opt/homebrew/lib:$DYLD_LIBRARY_PATH"`
 
 ## Run
@@ -49,7 +62,7 @@ clang++ -O2 -std=c++14 \
 ./search.out "single_run" astar_explist_manhattan "608435127" "123456780"
 ```
 
-### Animated run (visualization)
+### Animated run
 
 ```bash
 ./search.out "animate_run" <algorithm> <start> <goal>
@@ -58,48 +71,46 @@ clang++ -O2 -std=c++14 \
 # Focus the SDL window and press any key to start the animation.
 ```
 
-### Batch experiments (for grading)
+### Batch experiments
 
 ```bash
-./search.out "batch_run" all
-# or save to a text file:
 ./search.out "batch_run" all > results_run.txt
 ```
 
-**Algorithms (fixed names):**
+**Algorithms:**
 
 * `uc_explist`
 * `astar_explist_manhattan`
 * `astar_explist_misplacedtiles`
 
-## Expected Output
-
-Console rows with columns:
-`ALGORITHM, INIT_STATE, GOAL_STATE, PATH_LENGTH, STATE_EXPANSIONS, MAX_QLENGTH, RUNNING_TIME, DELETIONS_MIDDLE_HEAP, LOCAL_LOOPS_AVOIDED, ATTEMPTED_REEXPANSIONS, PATH, COMMENTS`
-
-For the **Excel submission**:
-
-* File name: `results_<ID>.xlsx` (e.g., `results_23010093.xlsx`)
-* **Worksheet name must be `results`**
-* Columns must **exactly** match the template and order above.
+Output rows have the columns
+`ALGORITHM, INIT_STATE, GOAL_STATE, PATH_LENGTH, STATE_EXPANSIONS, MAX_QLENGTH, RUNNING_TIME, DELETIONS_MIDDLE_HEAP, LOCAL_LOOPS_AVOIDED, ATTEMPTED_REEXPANSIONS, PATH`.
 
 ## Repository Layout
 
 ```
 .
-├─ main.cpp
-├─ algorithm.cpp / algorithm.h
-├─ puzzle.cpp / puzzle.h
-├─ makefile          # optional on macOS; required for marking
-└─ (docs / results)  # optional: Excel + logs
+├─ algorithm.cpp / algorithm.h   # UC and A* search, heuristics, heap frontier
+├─ puzzle.cpp / puzzle.h         # board class used by the runner and animation
+├─ main.cpp                      # command-line runner and animation
+├─ graphics.cpp / graphics.h     # BGI graphics (Windows build)
+├─ makefile
+├─ results_run.txt               # batch output
+└─ results.xlsx                  # batch output as a spreadsheet
 ```
 
-## Notes
+## Heuristics
 
-* Heuristics:
+* *Misplaced tiles*: number of tiles 1–8 out of place (the blank is not counted)
+* *Manhattan distance*: sum of |dx| + |dy| over tiles 1–8
 
-  * *Misplaced Tiles* (do **not** count tile 0)
-  * *Manhattan Distance* (sum of |dx|+|dy| for tiles 1..8)
-* UC and both A\* variants must return optimal path length; efficiency ranking typically:
-  **A\*(Manhattan) ≤ A\*(Misplaced) ≪ UC** in expansions/time.
+Both heuristics are admissible, and in every case above both A\* variants find a path as short as Uniform Cost Search's. Manhattan distance is never smaller than misplaced tiles, which is why it expands fewer states.
 
+## Acknowledgements
+
+The search algorithms and both heuristics in `algorithm.cpp` are our own work. The board class, command-line runner, animation code and BGI graphics files are adapted from third-party start-up code (credited in the file headers).
+
+## Authors
+
+* **Jiapeng Shang**
+* **Yuchen Dou**
